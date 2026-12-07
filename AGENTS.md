@@ -133,7 +133,7 @@ const projectId = computed(() => projectSelectionStore.selectedProjectId || '')
 - Fields register their `path` for nested error resolution.
 
 ### BaseModal + Modals
-- **BaseModal** — `<BaseModal title="..." size="lg" @close="...">`. Sizes: `sm`, `md`, `lg`, `3xl`, `xl`, `full`. Pressing Escape emits `close`.
+- **BaseModal** — `<BaseModal title="..." size="lg" @close="...">`. Sizes: `sm`, `md`, `lg`, `3xl`, `xl`, `2xl`, `full`. Pressing Escape emits `close`.
 - **Modal components** (in `components/modals/`) — emit `close` and `save` events. Form state in local refs.
 
 ### TabNavigator

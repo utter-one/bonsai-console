@@ -643,16 +643,17 @@ watch(currentSection, (section) => {
           </div>
         </div>
 
-        <!-- Snapshot Button -->
+        <!-- Snapshot Button (icon-only on narrow screens) -->
         <button
           v-show="projectSelectionStore.selectedProjectId"
           type="button"
           @click="showSnapshotsModal = true"
-          class="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm border-none cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200"
+          class="flex items-center gap-1.5 p-2 lg:px-2.5 lg:py-1.5 rounded-md text-sm border-none cursor-pointer transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200"
           title="Project Snapshots"
+          aria-label="Project Snapshots"
         >
           <ArchiveRestore :size="16" />
-          <span class="font-medium">Snapshots</span>
+          <span class="hidden font-medium lg:inline">Snapshots</span>
         </button>
 
         <!-- Spacer -->
@@ -910,6 +911,19 @@ watch(currentSection, (section) => {
             >
               <Home :size="16" class="flex-shrink-0 opacity-70" />
               <span class="flex-1 truncate">Dashboard</span>
+            </button>
+
+            <!-- Snapshots -->
+            <button
+              v-if="projectSelectionStore.selectedProjectId"
+              :class="[
+                'w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded-md border-none cursor-pointer transition-all text-left',
+                'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'
+              ]"
+              @click="showMobileMenu = false; showSnapshotsModal = true"
+            >
+              <ArchiveRestore :size="16" class="flex-shrink-0 opacity-70" />
+              <span class="flex-1 truncate">Snapshots</span>
             </button>
 
             <div class="h-px mx-2 my-2 bg-gray-100 dark:bg-gray-700" />

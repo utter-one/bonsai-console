@@ -4,7 +4,7 @@ import { X } from 'lucide-vue-next'
 
 const props = defineProps<{
   title: string
-  size?: 'sm' | 'md' | 'lg' | '3xl' | 'xl' | 'full'
+  size?: 'sm' | 'md' | 'lg' | '3xl' | 'xl' | '2xl' | 'full'
   fixedHeight?: boolean
 }>()
 
@@ -18,6 +18,7 @@ const sizeClass: Record<string, string> = {
   lg: 'max-w-2xl',
   '3xl': 'max-w-3xl',
   xl: 'max-w-4xl',
+  '2xl': 'max-w-5xl',
   full: 'max-w-6xl',
 }
 

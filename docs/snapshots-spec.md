@@ -27,7 +27,7 @@ Add a **snapshot button** in the top bar, immediately to the right of the projec
 
 **Button design:**
 - Icon: `Snapshot` (lucide-vue-next) or `ArchiveRestore` 
-- Text label: "Snapshots" (hidden on narrow screens, icon-only)
+- Text label: "Snapshots" (hidden on narrow screens, icon-only). Also available as a "Snapshots" entry in the mobile menu drawer when a project is selected.
 - Disabled when no project is selected (same logic as project selector)
 - Shows total snapshot count as a small badge when count > 0
 - Clicking opens the **SnapshotListModal**
@@ -46,13 +46,13 @@ Primary modal for browsing and managing snapshots.
 
 **Props/Emits:** `@close`
 
-**Layout:** Table-based list with action buttons.
+**Layout:** Table-based list with action buttons on `md` and up; a stack of cards (name, version, created date, schema badge and the same actions) on narrow screens. Search and "Create Snapshot" stack vertically on mobile, and pagination wraps below the count.
 
 **Columns:**
 | Column | Content | Width |
 |---|---|---|
 | Version | `v.1`, `v.2`, etc. (mono font, right-aligned) | 60px |
-| Name | Snapshot name or "(unnamed)" in italics | flex-1 |
+| Name | Snapshot name or "(unnamed)" in italics; long names wrap within the cell | flex-1 |
 | Created | RelativeDate component | 120px |
 | Entities | Summary badge: "3 agents, 12 stages, ..." (truncated with tooltip) | 180px |
 | Schema | Badge: green "compatible", red "incompatible", gray "unknown" | 100px |
@@ -72,7 +72,7 @@ Primary modal for browsing and managing snapshots.
 - **Restore** → opens RestoreConfirmationModal
 - **Delete** → opens DeleteConfirmationModal
 
-**Size:** `3xl` or `xl` (wide enough for the table)
+**Size:** `2xl` (wide enough for the table)
 
 ### 3. CreateSnapshotModal
 
@@ -93,7 +93,7 @@ Simple modal for creating a new snapshot.
 
 Side-by-side comparison of two snapshots.
 
-**Header:** Two version selectors side by side
+**Header:** Two version selectors side by side (stacked with a full-width Compare button on mobile)
 - "From: v.{X}" dropdown (select snapshot version)
 - "To: v.{Y}" dropdown (select snapshot version)
 - "Compare" button (disabled if same version or both empty)
@@ -104,6 +104,8 @@ Side-by-side comparison of two snapshots.
   - **Added tab**: List of entities added in target snapshot, grouped by type
   - **Removed tab**: List of entities removed in target snapshot, grouped by type
   - **Modified tab**: List of `EntityDiff` entries showing field-level changes
+
+On narrow screens the summary bar wraps and comparison tables scroll horizontally.
 
 **Modified entity detail:**
 - Expandable rows showing entity name and type

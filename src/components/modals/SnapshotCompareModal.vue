@@ -157,7 +157,7 @@ loadVersions()
 <template>
   <BaseModal title="Compare Snapshots" size="3xl" @close="handleBeforeClose(); $emit('close')">
     <!-- Version selectors -->
-    <div class="flex items-center gap-3 mb-4">
+    <div class="flex flex-col gap-3 mb-4 sm:flex-row sm:items-end">
       <div class="flex-1">
         <label class="form-label text-xs">From (baseline)</label>
         <select v-model="fromVersion" class="form-select w-full">
@@ -176,8 +176,8 @@ loadVersions()
           </option>
         </select>
       </div>
-      <div class="flex items-end">
-        <button class="btn-primary" @click="handleCompare" :disabled="compareDisabled">
+      <div class="flex">
+        <button class="btn-primary w-full sm:w-auto" @click="handleCompare" :disabled="compareDisabled">
           {{ isComparing ? 'Comparing...' : 'Compare' }}
         </button>
       </div>
@@ -197,7 +197,7 @@ loadVersions()
     <!-- Results -->
     <template v-else-if="hasCompared && comparison">
       <!-- Summary bar -->
-      <div class="flex items-center gap-4 mb-4 p-3 bg-gray-50 dark:bg-gray-700 rounded-md">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mb-4 p-3 bg-gray-50 dark:bg-gray-700 rounded-md">
         <span class="text-sm text-green-600 dark:text-green-400 font-medium">
           +{{ addedCount }} added
         </span>
@@ -334,3 +334,14 @@ loadVersions()
     </div>
   </BaseModal>
 </template>
+
+<style scoped>
+/* Comparison tables scroll horizontally on narrow screens instead of clipping cells. */
+.table-container {
+  overflow-x: auto;
+}
+
+.table-container :deep(.table) {
+  min-width: 24rem;
+}
+</style>
