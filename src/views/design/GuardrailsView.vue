@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, computed, watch, ref } from 'vue'
+import { onMounted, computed, watch, ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import FormField from '@/components/FormField.vue'
 import { useGuardrailsStore, useProjectSelectionStore, useProjectsStore, useClassifiersStore, useProvidersStore, useProviderCatalogStore } from '@/stores'
@@ -93,7 +93,10 @@ const availableModerationCategories = computed(() => {
   return categories
 })
 
+const isLoadingModerationForm = ref(false)
+
 watch(() => moderationForm.value.llmProviderId, () => {
+  if (isLoadingModerationForm.value) return
   moderationForm.value.blockedCategories = []
   moderationValidationError.value = null
 })
@@ -154,14 +157,19 @@ async function loadProjectSettings() {
     await classifiersStore.fetchAll(projectId.value)
     currentProject.value = await projectsStore.fetchById(projectId.value)
     defaultGuardrailClassifierId.value = currentProject.value?.defaultGuardrailClassifierId || ''
+    isLoadingModerationForm.value = true
     moderationForm.value = {
       enabled: currentProject.value?.moderationConfig?.enabled ?? false,
       llmProviderId: currentProject.value?.moderationConfig?.llmProviderId || '',
       mode: currentProject.value?.moderationConfig?.mode ?? 'strict',
       blockedCategories: currentProject.value?.moderationConfig?.blockedCategories ?? [],
     }
+    await nextTick()
+    isLoadingModerationForm.value = false
   } catch (err: any) {
     settingsError.value = err.response?.data?.message || 'Failed to load project settings'
+  } finally {
+    isLoadingModerationForm.value = false
   }
 }
 
