@@ -6,12 +6,33 @@ This page walks you through your first login and the basic steps to get a projec
 
 1. Open the Bonsai Console URL in your browser.
 2. Enter your operator email and password.
-3. Click **Log In**.
+3. Click **Sign In**.
+4. If **two-factor authentication** is enabled on your account, enter the 6-digit code from your authenticator app — or click **Use a recovery code** and enter one of your one-time recovery codes.
 
 You'll land on the Dashboard.
 
+::: tip Staying signed in during the code step
+If you refresh the page while entering your authentication code, you won't have to re-enter your password — the console keeps the short-lived pending challenge and takes you straight back to the code step.
+:::
+
 ::: tip First-Time Setup
 If this is a brand-new installation with no operator accounts yet, you'll see a one-time setup screen where you create the first super admin account. After that, a guided setup wizard walks you through configuring your first AI service provider and creating your first project.
+:::
+
+## Securing Your Account with Two-Factor Authentication
+
+You can protect your own account with a time-based one-time password (TOTP) from an authenticator app.
+
+1. Sign in, open the user menu in the top right, and choose **Edit Profile**.
+2. In the **Two-factor authentication** card, confirm your current password and click **Enable 2FA**.
+3. Scan the QR code with your authenticator app, or enter the shown secret manually.
+4. Enter the 6-digit code from the app to confirm.
+5. Save the **recovery codes** shown right after setup. They are displayed **only once** and can be downloaded as a `.txt` file. Each recovery code works once in place of an authenticator code if you lose your device.
+
+Disabling 2FA works the same way and also requires your current password.
+
+::: warning Password changes while 2FA is on
+With two-factor authentication enabled, changing your password requires a current authentication code (or an unused recovery code). After a password change you are signed out everywhere and must log in again.
 :::
 
 ## Selecting a Project
