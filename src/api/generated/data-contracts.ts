@@ -3271,6 +3271,71 @@ export interface RefreshTokenResponse {
   permissions: string[];
 }
 
+export interface MfaVerifyRequest {
+  /**
+   * Short-lived JWT from the login MFA challenge (type: mfa)
+   * @minLength 1
+   */
+  mfaToken: string;
+  /**
+   * 6-digit TOTP code, or a single-use recovery code
+   * @minLength 1
+   */
+  code: string;
+}
+
+export interface MfaSetupRequest {
+  /**
+   * Current operator password (re-verified before a TOTP secret is generated)
+   * @minLength 1
+   */
+  password: string;
+}
+
+export interface MfaSetupResponse {
+  /** otpauth:// TOTP URI for provisioning the authenticator app */
+  otpauthUrl: string;
+  /** Base32 TOTP secret for manual entry (encrypted at rest server-side) */
+  secret: string;
+  /** PNG QR code of the otpauth URI as a data: URL */
+  qrDataUrl: string;
+}
+
+export interface MfaConfirmRequest {
+  /**
+   * 6-digit TOTP code from the authenticator app
+   * @minLength 1
+   */
+  code: string;
+}
+
+export interface MfaConfirmResponse {
+  /** Ten single-use recovery codes — shown only once, store them safely */
+  recoveryCodes: string[];
+}
+
+export interface MfaDisableRequest {
+  /**
+   * Current operator password
+   * @minLength 1
+   */
+  password?: string;
+  /**
+   * 6-digit TOTP code or an unused recovery code
+   * @minLength 1
+   */
+  code?: string;
+}
+
+export interface ResetMfaResponse {
+  /** Operator whose two-factor authentication was reset */
+  operatorId: string;
+  /** True when two-factor authentication was active and has been cleared */
+  mfaDisabled: boolean;
+  /** New credential version — outstanding refresh tokens of this operator are now rejected */
+  credentialVersion: number;
+}
+
 export interface InitialOperatorSetupRequest {
   /**
    * Unique identifier for the operator user (typically an email address)

@@ -123,8 +123,8 @@ export const useAuthStore = defineStore('auth', () => {
       name: displayName,
       roles,
       version: 0,
-      createdAt: null as unknown as Date,
-      updatedAt: null as unknown as Date,
+      createdAt: null,
+      updatedAt: null,
       // Not carried by the login response — fetchProfile() fills the real value.
     }
 
@@ -289,8 +289,8 @@ export const useAuthStore = defineStore('auth', () => {
         name: operator.name,
         roles: operator.roles,
         version: 1,
-        createdAt: null as unknown as Date,
-        updatedAt: null as unknown as Date,
+        createdAt: null,
+        updatedAt: null,
       }
 
       tokenExpiresAt.value = saveTokens({ accessToken: token, expiresIn, refreshToken: refresh })
