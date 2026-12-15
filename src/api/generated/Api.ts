@@ -198,6 +198,8 @@ export class Api<
         name: string;
         /** Array of role identifiers assigned to the operator */
         roles: string[];
+        /** Whether two-factor authentication (TOTP) is enabled for this operator */
+        twoFactorEnabled?: boolean;
         /** Metadata as key-value pairs */
         metadata?: Record<string, any>;
         /** Current version number for optimistic locking */
@@ -277,6 +279,8 @@ export class Api<
           name: string;
           /** Array of role identifiers assigned to the operator */
           roles: string[];
+          /** Whether two-factor authentication (TOTP) is enabled for this operator */
+          twoFactorEnabled?: boolean;
           /** Metadata as key-value pairs */
           metadata?: Record<string, any>;
           /** Current version number for optimistic locking */
@@ -338,6 +342,8 @@ export class Api<
         name: string;
         /** Array of role identifiers assigned to the operator */
         roles: string[];
+        /** Whether two-factor authentication (TOTP) is enabled for this operator */
+        twoFactorEnabled?: boolean;
         /** Metadata as key-value pairs */
         metadata?: Record<string, any>;
         /** Current version number for optimistic locking */
@@ -413,6 +419,8 @@ export class Api<
         name: string;
         /** Array of role identifiers assigned to the operator */
         roles: string[];
+        /** Whether two-factor authentication (TOTP) is enabled for this operator */
+        twoFactorEnabled?: boolean;
         /** Metadata as key-value pairs */
         metadata?: Record<string, any>;
         /** Current version number for optimistic locking */
@@ -484,6 +492,33 @@ export class Api<
       ...params,
     });
   /**
+   * @description Administrative reset: clears TOTP secret, recovery codes, and 2FA state for the target operator and bumps their credential version so outstanding refresh tokens are rejected at next use (session kill). Audited as MFA_RESET_BY_ADMIN. Intended for locked-out operators.
+   *
+   * @tags Operators
+   * @name OperatorsIdResetMfaCreate
+   * @summary Reset two-factor authentication for an operator
+   * @request POST:/api/operators/:id/reset-mfa
+   * @secure
+   */
+  operatorsIdResetMfaCreate = (id: string, params: RequestParams = {}) =>
+    this.request<
+      {
+        /** Operator whose two-factor authentication was reset */
+        operatorId: string;
+        /** True when two-factor authentication was active and has been cleared */
+        mfaDisabled: boolean;
+        /** New credential version — outstanding refresh tokens of this operator are now rejected */
+        credentialVersion: number;
+      },
+      void
+    >({
+      path: `/api/operators/${id}/reset-mfa`,
+      method: "POST",
+      secure: true,
+      format: "json",
+      ...params,
+    });
+  /**
    * @description Retrieves the profile information of the currently logged-in operator user
    *
    * @tags Profile
@@ -501,6 +536,8 @@ export class Api<
         name: string;
         /** Array of role identifiers assigned to the operator */
         roles: string[];
+        /** Whether two-factor authentication (TOTP) is enabled for this operator */
+        twoFactorEnabled?: boolean;
         /** Metadata as key-value pairs */
         metadata?: Record<string, any>;
         /** Current version number for optimistic locking */
@@ -525,7 +562,7 @@ export class Api<
       ...params,
     });
   /**
-   * @description Updates the profile of the currently logged-in operator user. Allows changing display name and/or password. When changing password, the old password must be provided for verification.
+   * @description Updates the profile of the currently logged-in operator user. Allows changing display name and/or password. When changing password, the old password must be provided for verification, and a valid TOTP/recovery code is additionally required while two-factor authentication is enabled. Changing your password revokes all existing sessions (re-login required).
    *
    * @tags Profile
    * @name ProfileCreate
@@ -550,6 +587,11 @@ export class Api<
        * @minLength 1
        */
       newPassword?: string;
+      /**
+       * 6-digit TOTP code or unused recovery code — required when changing password while two-factor authentication is enabled
+       * @minLength 1
+       */
+      mfaCode?: string;
     },
     params: RequestParams = {},
   ) =>
@@ -561,6 +603,8 @@ export class Api<
         name: string;
         /** Array of role identifiers assigned to the operator */
         roles: string[];
+        /** Whether two-factor authentication (TOTP) is enabled for this operator */
+        twoFactorEnabled?: boolean;
         /** Metadata as key-value pairs */
         metadata?: Record<string, any>;
         /** Current version number for optimistic locking */
@@ -587,7 +631,7 @@ export class Api<
       ...params,
     });
   /**
-   * @description Authenticate an operator user with email/ID and password. Returns access and refresh tokens.
+   * @description Authenticate an operator user with email/ID and password. Returns access and refresh tokens, or — when the operator has 2FA enabled — an MFA challenge (requiresMfa: true with a 300 s mfaToken to exchange at POST /api/auth/mfa/verify).
    *
    * @tags Authentication
    * @name AuthLoginCreate
@@ -612,24 +656,28 @@ export class Api<
   ) =>
     this.request<
       {
-        /** JWT access token */
-        accessToken: string;
-        /** JWT refresh token */
-        refreshToken: string;
+        /** True when the operator has 2FA enabled and a TOTP/recovery-code verification step is required (POST /api/auth/mfa/verify) */
+        requiresMfa: boolean;
+        /** Short-lived (300 s) JWT required as the sole proof of a passed password step for POST /api/auth/mfa/verify. Only present when requiresMfa is true. */
+        mfaToken?: string;
+        /** JWT access token (absent while MFA verification is pending) */
+        accessToken?: string;
+        /** JWT refresh token (absent while MFA verification is pending) */
+        refreshToken?: string;
         /**
-         * Access token expiry time in seconds
+         * Access token expiry in seconds — or mfaToken expiry (300 s) in the MFA challenge response
          * @min 0
          * @exclusiveMin true
          */
         expiresIn: number;
         /** Operator user ID */
-        operatorId: string;
+        operatorId?: string;
         /** Operator display name */
-        displayName: string;
+        displayName?: string;
         /** Array of role identifiers */
-        roles: string[];
+        roles?: string[];
         /** Effective permissions derived from assigned roles (deduplicated union) */
-        permissions: string[];
+        permissions?: string[];
       },
       void
     >({
@@ -642,7 +690,7 @@ export class Api<
       ...params,
     });
   /**
-   * @description Get a new access token using a valid refresh token
+   * @description Get a new access token using a valid refresh token. Rejected when the session was revoked (credential version bumped by a 2FA reset/disable or password change).
    *
    * @tags Authentication
    * @name AuthRefreshCreate
@@ -683,6 +731,169 @@ export class Api<
       secure: true,
       type: ContentType.Json,
       format: "json",
+      ...params,
+    });
+  /**
+   * @description Exchange the short-lived mfaToken from the login challenge plus a 6-digit TOTP code or an unused recovery code for the full session. Rate limited per IP and per operator (default 5 per 15 minutes).
+   *
+   * @tags Authentication
+   * @name AuthMfaVerifyCreate
+   * @summary Verify MFA code (second login step)
+   * @request POST:/api/auth/mfa/verify
+   * @secure
+   */
+  authMfaVerifyCreate = (
+    data: {
+      /**
+       * Short-lived JWT from the login MFA challenge (type: mfa)
+       * @minLength 1
+       */
+      mfaToken: string;
+      /**
+       * 6-digit TOTP code, or a single-use recovery code
+       * @minLength 1
+       */
+      code: string;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<
+      {
+        /** True when the operator has 2FA enabled and a TOTP/recovery-code verification step is required (POST /api/auth/mfa/verify) */
+        requiresMfa: boolean;
+        /** Short-lived (300 s) JWT required as the sole proof of a passed password step for POST /api/auth/mfa/verify. Only present when requiresMfa is true. */
+        mfaToken?: string;
+        /** JWT access token (absent while MFA verification is pending) */
+        accessToken?: string;
+        /** JWT refresh token (absent while MFA verification is pending) */
+        refreshToken?: string;
+        /**
+         * Access token expiry in seconds — or mfaToken expiry (300 s) in the MFA challenge response
+         * @min 0
+         * @exclusiveMin true
+         */
+        expiresIn: number;
+        /** Operator user ID */
+        operatorId?: string;
+        /** Operator display name */
+        displayName?: string;
+        /** Array of role identifiers */
+        roles?: string[];
+        /** Effective permissions derived from assigned roles (deduplicated union) */
+        permissions?: string[];
+      },
+      void
+    >({
+      path: `/api/auth/mfa/verify`,
+      method: "POST",
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * @description Generate a TOTP secret for the authenticated operator. Requires the current password for re-authentication. Returns the otpauth URI, the base32 secret, and a QR data URL — the secret is encrypted at rest and the pending setup must be confirmed via /api/auth/mfa/confirm. Fails with 503 when MASTER_ENCRYPTION_KEY is not configured.
+   *
+   * @tags Authentication
+   * @name AuthMfaSetupCreate
+   * @summary Start two-factor authentication setup
+   * @request POST:/api/auth/mfa/setup
+   * @secure
+   */
+  authMfaSetupCreate = (
+    data: {
+      /**
+       * Current operator password (re-verified before a TOTP secret is generated)
+       * @minLength 1
+       */
+      password: string;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<
+      {
+        /** otpauth:// TOTP URI for provisioning the authenticator app */
+        otpauthUrl: string;
+        /** Base32 TOTP secret for manual entry (encrypted at rest server-side) */
+        secret: string;
+        /** PNG QR code of the otpauth URI as a data: URL */
+        qrDataUrl: string;
+      },
+      void
+    >({
+      path: `/api/auth/mfa/setup`,
+      method: "POST",
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * @description Verify the first TOTP code against the pending secret, enable 2FA, and return ten single-use recovery codes (shown exactly once, stored bcrypt-hashed).
+   *
+   * @tags Authentication
+   * @name AuthMfaConfirmCreate
+   * @summary Confirm two-factor authentication setup
+   * @request POST:/api/auth/mfa/confirm
+   * @secure
+   */
+  authMfaConfirmCreate = (
+    data: {
+      /**
+       * 6-digit TOTP code from the authenticator app
+       * @minLength 1
+       */
+      code: string;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<
+      {
+        /** Ten single-use recovery codes — shown only once, store them safely */
+        recoveryCodes: string[];
+      },
+      void
+    >({
+      path: `/api/auth/mfa/confirm`,
+      method: "POST",
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * @description Disable 2FA for the authenticated operator. Requires either the current password or a valid TOTP/recovery code. Outstanding refresh tokens are invalidated (credential version bump).
+   *
+   * @tags Authentication
+   * @name AuthMfaDisableCreate
+   * @summary Disable two-factor authentication
+   * @request POST:/api/auth/mfa/disable
+   * @secure
+   */
+  authMfaDisableCreate = (
+    data: {
+      /**
+       * Current operator password
+       * @minLength 1
+       */
+      password?: string;
+      /**
+       * 6-digit TOTP code or an unused recovery code
+       * @minLength 1
+       */
+      code?: string;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<void, void>({
+      path: `/api/auth/mfa/disable`,
+      method: "POST",
+      body: data,
+      secure: true,
+      type: ContentType.Json,
       ...params,
     });
   /**

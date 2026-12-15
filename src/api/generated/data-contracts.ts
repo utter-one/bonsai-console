@@ -2165,6 +2165,8 @@ export interface OperatorResponse {
   name: string;
   /** Array of role identifiers assigned to the operator */
   roles: string[];
+  /** Whether two-factor authentication (TOTP) is enabled for this operator */
+  twoFactorEnabled?: boolean;
   /** Metadata as key-value pairs */
   metadata?: Record<string, any>;
   /** Current version number for optimistic locking */
@@ -2190,6 +2192,8 @@ export interface OperatorListResponse {
     name: string;
     /** Array of role identifiers assigned to the operator */
     roles: string[];
+    /** Whether two-factor authentication (TOTP) is enabled for this operator */
+    twoFactorEnabled?: boolean;
     /** Metadata as key-value pairs */
     metadata?: Record<string, any>;
     /** Current version number for optimistic locking */
@@ -2241,6 +2245,11 @@ export interface UpdateProfileRequest {
    * @minLength 1
    */
   newPassword?: string;
+  /**
+   * 6-digit TOTP code or unused recovery code — required when changing password while two-factor authentication is enabled
+   * @minLength 1
+   */
+  mfaCode?: string;
 }
 
 export interface ProfileResponse {
@@ -2250,6 +2259,8 @@ export interface ProfileResponse {
   name: string;
   /** Array of role identifiers assigned to the operator */
   roles: string[];
+  /** Whether two-factor authentication (TOTP) is enabled for this operator */
+  twoFactorEnabled?: boolean;
   /** Metadata as key-value pairs */
   metadata?: Record<string, any>;
   /** Current version number for optimistic locking */
@@ -3221,24 +3232,28 @@ export interface RefreshTokenRequest {
 }
 
 export interface LoginResponse {
-  /** JWT access token */
-  accessToken: string;
-  /** JWT refresh token */
-  refreshToken: string;
+  /** True when the operator has 2FA enabled and a TOTP/recovery-code verification step is required (POST /api/auth/mfa/verify) */
+  requiresMfa: boolean;
+  /** Short-lived (300 s) JWT required as the sole proof of a passed password step for POST /api/auth/mfa/verify. Only present when requiresMfa is true. */
+  mfaToken?: string;
+  /** JWT access token (absent while MFA verification is pending) */
+  accessToken?: string;
+  /** JWT refresh token (absent while MFA verification is pending) */
+  refreshToken?: string;
   /**
-   * Access token expiry time in seconds
+   * Access token expiry in seconds — or mfaToken expiry (300 s) in the MFA challenge response
    * @min 0
    * @exclusiveMin true
    */
   expiresIn: number;
   /** Operator user ID */
-  operatorId: string;
+  operatorId?: string;
   /** Operator display name */
-  displayName: string;
+  displayName?: string;
   /** Array of role identifiers */
-  roles: string[];
+  roles?: string[];
   /** Effective permissions derived from assigned roles (deduplicated union) */
-  permissions: string[];
+  permissions?: string[];
 }
 
 export interface RefreshTokenResponse {
