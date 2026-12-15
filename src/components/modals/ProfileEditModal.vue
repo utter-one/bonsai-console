@@ -81,7 +81,11 @@
       <div class="h-px bg-gray-300 my-4"></div>
 
       <!-- Two-factor authentication card -->
-      <div class="flex flex-col gap-3">
+      <div
+        ref="mfaCardRef"
+        class="flex flex-col gap-3 rounded-lg transition-shadow duration-500"
+        :class="highlightMfa ? 'ring-2 ring-sky-400/80 dark:ring-sky-500/70' : ''"
+      >
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Two-factor authentication</h3>
@@ -104,15 +108,17 @@
         <!-- Enable: step 1 — password -->
         <div v-if="!mfaEnabled && !setup" class="flex flex-col gap-2">
           <div class="flex gap-2 items-end">
-            <FormField label="Current Password" class="flex-1">
-              <input
-                v-model="enablePassword"
-                type="password"
-                class="form-input"
-                placeholder="Confirm your current password"
-              />
-            </FormField>
-            <button type="button" class="btn-primary mb-0.5" :disabled="mfaBusy || !enablePassword" @click="startMfaSetup">
+            <div class="flex-1 min-w-0 field-row">
+              <FormField label="Current Password" required class="w-full">
+                <input
+                  v-model="enablePassword"
+                  type="password"
+                  class="form-input"
+                  placeholder="Confirm your current password"
+                />
+              </FormField>
+            </div>
+            <button type="button" class="btn-primary shrink-0" :disabled="mfaBusy || !enablePassword" @click="startMfaSetup">
               {{ mfaBusy ? 'Working...' : 'Enable 2FA' }}
             </button>
           </div>
@@ -126,21 +132,23 @@
             <code class="font-mono select-all break-all">{{ setup.secret }}</code>
           </div>
           <div class="flex gap-2 items-end w-full">
-            <FormField label="Authentication Code" class="flex-1">
-              <input
-                v-model="enableCode"
-                type="text"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                maxlength="6"
-                class="form-input font-mono"
-                placeholder="123456"
-              />
-            </FormField>
-            <button type="button" class="btn-primary mb-0.5" :disabled="mfaBusy || enableCode.length < 6" @click="confirmMfaSetup">
+            <div class="flex-1 min-w-0 field-row">
+              <FormField label="Authentication Code" required class="w-full">
+                <input
+                  v-model="enableCode"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  class="form-input font-mono"
+                  placeholder="123456"
+                />
+              </FormField>
+            </div>
+            <button type="button" class="btn-primary shrink-0" :disabled="mfaBusy || enableCode.length < 6" @click="confirmMfaSetup">
               {{ mfaBusy ? 'Verifying...' : 'Confirm' }}
             </button>
-            <button type="button" class="btn-secondary mb-0.5" :disabled="mfaBusy" @click="cancelSetup">Cancel</button>
+            <button type="button" class="btn-secondary shrink-0" :disabled="mfaBusy" @click="cancelSetup">Cancel</button>
           </div>
         </div>
 
@@ -159,18 +167,23 @@
         </div>
 
         <!-- Disable -->
-        <div v-if="mfaEnabled && !recoveryCodes.length" class="flex gap-2 items-end">
-          <FormField label="Current Password" class="flex-1" help="Required to turn two-factor authentication off. All other sessions of this account will be logged out.">
-            <input
-              v-model="disablePassword"
-              type="password"
-              class="form-input"
-              placeholder="Confirm your current password"
-            />
-          </FormField>
-          <button type="button" class="btn-secondary mb-0.5 text-red-600 dark:text-red-400" :disabled="mfaBusy || !disablePassword" @click="disableMfa">
-            {{ mfaBusy ? 'Disabling...' : 'Disable 2FA' }}
-          </button>
+        <div v-if="mfaEnabled && !recoveryCodes.length" class="flex flex-col gap-1">
+          <div class="flex gap-2 items-end">
+            <div class="flex-1 min-w-0 field-row">
+              <FormField label="Current Password" required class="w-full">
+                <input
+                  v-model="disablePassword"
+                  type="password"
+                  class="form-input"
+                  placeholder="Confirm your current password"
+                />
+              </FormField>
+            </div>
+            <button type="button" class="btn-secondary shrink-0 text-red-600 dark:text-red-400" :disabled="mfaBusy || !disablePassword" @click="disableMfa">
+              {{ mfaBusy ? 'Disabling...' : 'Disable 2FA' }}
+            </button>
+          </div>
+          <p class="form-help-text">Required to turn two-factor authentication off. All other sessions of this account will be logged out.</p>
         </div>
 
         <div v-if="mfaError" class="alert-error">
@@ -181,7 +194,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseModal from '@/components/BaseModal.vue'
 import FormField from '@/components/FormField.vue'
@@ -190,6 +203,11 @@ import { useAuthStore } from '@/stores'
 import apiClient from '@/api/client'
 import { parseApiError } from '@/utils/errors'
 import type { ParsedError, ApiErrorDetail, MfaSetupResponse } from '@/api/types'
+
+const props = defineProps<{
+  /** Open focused on the two-factor card (used by the setup nudge banner) */
+  focusMfa?: boolean
+}>()
 
 const emit = defineEmits<{
   close: []
@@ -210,6 +228,12 @@ onMounted(async () => {
   } catch (err) {
     // Error is handled in the store
   }
+  if (props.focusMfa) {
+    await nextTick()
+    mfaCardRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    highlightMfa.value = true
+    setTimeout(() => (highlightMfa.value = false), 2500)
+  }
 })
 
 const form = ref({
@@ -224,6 +248,8 @@ const validationError = ref<ParsedError | null>(null)
 const passwordChangeNotice = ref('')
 
 // --- Two-factor authentication card state ---
+const mfaCardRef = ref<HTMLElement | null>(null)
+const highlightMfa = ref(false)
 const mfaEnabled = computed(() => authStore.currentOperator?.twoFactorEnabled === true)
 const setup = ref<MfaSetupResponse | null>(null)
 const enablePassword = ref('')

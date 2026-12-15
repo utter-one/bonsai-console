@@ -23,6 +23,8 @@ If this is a brand-new installation with no operator accounts yet, you'll see a 
 
 You can protect your own account with a time-based one-time password (TOTP) from an authenticator app.
 
+If two-factor authentication is off on your account, the console shows a reminder banner at the top of every page. **Set up 2FA** there opens the setup flow directly; dismissing the banner only snoozes it for a week.
+
 1. Sign in, open the user menu in the top right, and choose **Edit Profile**.
 2. In the **Two-factor authentication** card, confirm your current password and click **Enable 2FA**.
 3. Scan the QR code with your authenticator app, or enter the shown secret manually.
