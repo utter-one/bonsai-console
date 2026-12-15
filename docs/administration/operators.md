@@ -49,6 +49,25 @@ Behind the scenes, each role grants a set of permissions following the `entity:a
 
 You don't need to manage permissions individually — they're determined by the assigned role(s).
 
+## Two-Factor Authentication
+
+Operators can optionally protect their accounts with a time-based one-time password (TOTP) from an authenticator app. Each operator enables it themselves — from the user menu in the top right, choose **Edit Profile** and use the **Two-factor authentication** card. See [Quick Start](../guide/getting-started#securing-your-account-with-two-factor-authentication) for the step-by-step.
+
+At sign-in, an operator with 2FA enabled enters their password first, then a 6-digit code from the authenticator app. A **Use a recovery code** link lets them sign in with a one-time recovery code if the device is lost.
+
+### Resetting 2FA for an Operator
+
+When an operator has lost both their authenticator app and their recovery codes, an operator with operator-management permissions (`operator:write`, held by Super Admin) can reset their second factor:
+
+1. Go to **Administration > Operators** and open the operator.
+2. In the **Two-factor authentication** card, click **Reset 2FA** and confirm.
+
+This clears the TOTP secret and all recovery codes, and **logs out all of that operator's outstanding sessions**. The operator then sets 2FA up again from their own profile (or simply signs in with just a password until they do). The operator's **Two-factor Authentication** metadata row shows whether 2FA is currently Enabled or Disabled.
+
+::: warning Resetting passwords clears 2FA
+Changing an operator's password from the admin edit view also clears two-factor authentication and signs out all of that operator's sessions. Warn the operator before doing it for them.
+:::
+
 ## Initial Setup
 
 When Bonsai is first installed with no operator accounts, a one-time setup screen appears where you create the first super admin. This endpoint is disabled as soon as the first operator is created.
@@ -58,3 +77,4 @@ When Bonsai is first installed with no operator accounts, a one-time setup scree
 - **Follow least privilege** — Give each person only the access they need.
 - **Use descriptive names** — When you have many operators, clear names make audit logs easier to read.
 - **Review access periodically** — Remove accounts for people who no longer need access.
+- **Encourage 2FA** — Ask everyone with write access to enable two-factor authentication on their profile.

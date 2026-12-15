@@ -120,6 +120,13 @@
   @apply mb-3;
 }
 
+/* Field + trailing button in one row (items-end): strip the form-group bottom
+   margin so the button baseline aligns with the input, not the margin box.
+   Lives beside .form-group (unlayered) so it wins over .form-group's mb-3. */
+.field-row .form-group {
+  @apply mb-0;
+}
+
 /* Input with icon container */
 .input-icon-container {
   @apply relative;

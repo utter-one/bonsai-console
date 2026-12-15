@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useOperatorsStore } from '@/stores'
+import { useOperatorsStore, useAuthStore } from '@/stores'
+import apiClient from '@/api/client'
 import { formatEnum } from '@/composables'
 import { ArrowLeft, Save, Check } from 'lucide-vue-next'
 import type { ApiErrorDetail, OperatorResponse, ParsedError } from '@/api/types'
@@ -18,11 +19,15 @@ import { useTabNavigation } from '@/composables/useTabNavigation'
 const route = useRoute()
 const router = useRouter()
 const adminsStore = useOperatorsStore()
+const authStore = useAuthStore()
 
 // State
 const isLoading = ref(false)
 const error = ref<ParsedError | null>(null)
 const showSuccess = ref(false)
+const mfaBusy = ref(false)
+const mfaNotice = ref('')
+const canManageOperators = computed(() => authStore.permissions.includes('operator:write'))
 const activeTab = ref<'basic' | 'roles' | 'metadata' | 'history'>('basic')
 const form = ref({
   id: '',
@@ -170,6 +175,23 @@ function goBack() {
   router.push({ name: 'administration.operators' })
 }
 
+async function handleResetMfa() {
+  if (!currentOperator.value) return
+  if (!confirm(`Reset two-factor authentication for "${currentOperator.value.name}"?\n\nThe TOTP secret and recovery codes are cleared and all outstanding sessions of this operator are logged out.`)) return
+
+  mfaBusy.value = true
+  mfaNotice.value = ''
+  try {
+    await apiClient.operatorsIdResetMfaCreate(currentOperator.value.id)
+    mfaNotice.value = 'Two-factor authentication was reset and the operator\u2019s sessions were revoked.'
+    await loadOperator()
+  } catch (err: any) {
+    error.value = parseApiError(err)
+  } finally {
+    mfaBusy.value = false
+  }
+}
+
 function toggleRole(role: string) {
   const index = form.value.roles.indexOf(role)
   
@@ -197,6 +219,7 @@ const metadataFields = computed(() => {
     { label: 'Created', value: currentOperator.value.createdAt, format: 'date' as const },
     { label: 'Updated', value: currentOperator.value.updatedAt, format: 'date' as const },
     { label: 'Current Roles', value: currentOperator.value.roles.map(formatEnum).join(', ') },
+    { label: 'Two-factor Authentication', value: currentOperator.value.twoFactorEnabled ? 'Enabled' : 'Disabled' },
   ]
 })
 </script>
@@ -277,7 +300,7 @@ const metadataFields = computed(() => {
                 />
               </FormField>
 
-              <FormField label="Password" :required="!isEditMode" :error="error" path="password" class="w-full" :hint="isEditMode ? 'leave empty to keep current' : undefined" :help="isEditMode ? 'Enter a new password only if you want to change it. Must be at least 8 characters.' : 'Password must be at least 8 characters long.'">
+              <FormField label="Password" :required="!isEditMode" :error="error" path="password" class="w-full" :hint="isEditMode ? 'leave empty to keep current' : undefined" :help="isEditMode ? 'Enter a new password only if you want to change it. Must be at least 8 characters. Changing the password also clears two-factor authentication and signs out all sessions of this operator.' : 'Password must be at least 8 characters long.'">
                 <input
                   v-model="form.password"
                   type="password"
@@ -286,6 +309,42 @@ const metadataFields = computed(() => {
                   :disabled="isLoading"
                 />
               </FormField>
+
+              <!-- Two-factor authentication (edit mode only) -->
+              <div v-if="isEditMode && currentOperator" class="mt-4 rounded-lg border border-gray-200 dark:border-gray-700 p-4 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Two-factor authentication</h3>
+                    <p class="text-xs text-gray-500">
+                      <span v-if="currentOperator.twoFactorEnabled">This operator signs in with a TOTP authenticator app.</span>
+                      <span v-else>No second factor is configured for this operator.</span>
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span
+                      class="rounded-full px-2 py-0.5 text-xs font-medium shrink-0"
+                      :class="currentOperator.twoFactorEnabled
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                        : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300'"
+                    >
+                      {{ currentOperator.twoFactorEnabled ? 'Enabled' : 'Disabled' }}
+                    </span>
+                    <button
+                      v-if="canManageOperators && currentOperator.twoFactorEnabled"
+                      type="button"
+                      class="btn-secondary text-red-600 dark:text-red-400"
+                      :disabled="mfaBusy"
+                      @click="handleResetMfa"
+                    >
+                      {{ mfaBusy ? 'Resetting...' : 'Reset 2FA' }}
+                    </button>
+                  </div>
+                </div>
+                <p v-if="mfaNotice" class="text-xs text-emerald-600 dark:text-emerald-400">{{ mfaNotice }}</p>
+                <p v-if="canManageOperators && currentOperator.twoFactorEnabled" class="text-xs text-gray-500">
+                  Use “Reset 2FA” if the operator lost access to their authenticator app. They can enable it again from their profile afterwards.
+                </p>
+              </div>
             </TabContent>
 
             <!-- Roles & Permissions Tab -->

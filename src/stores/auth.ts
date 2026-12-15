@@ -23,6 +23,17 @@ import type {
  */
 let unsubscribeSession: (() => void) | null = null
 
+/** sessionStorage key for the pending MFA challenge token (memory/sessionStorage only — never a session) */
+const MFA_TOKEN_KEY = 'bonsai.mfaToken'
+
+function readStoredMfaToken(): string | null {
+  try {
+    return sessionStorage.getItem(MFA_TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
 /**
  * A rejected session: the backend refused the access token (and the interceptor's
  * refresh retry) or the refresh token itself. Anything else — network errors,
@@ -47,6 +58,13 @@ export const useAuthStore = defineStore('auth', () => {
   const permissions = ref<string[]>(stored.permissions ?? [])
   const isLoading = ref(false)
   const error = ref<string | null>(null)
+
+  /**
+   * Short-lived (300 s) MFA challenge token from a password-step success.
+   * Held in memory + sessionStorage so an accidental reload during the OTP step
+   * does not force a full re-login — it never becomes a session by itself.
+   */
+  const mfaToken = ref<string | null>(readStoredMfaToken())
 
   /**
    * False when localStorage holds no permissions at all — which is the case for a
@@ -80,39 +98,77 @@ export const useAuthStore = defineStore('auth', () => {
     }
   })
 
+  /**
+   * Persist a full login response (tokens, operator, permissions) — the single
+   * funnel shared by the 2FA-less login and the mfa/verify completion.
+   */
+  function applyLoginSession(response: { accessToken?: string; refreshToken?: string; expiresIn?: number; operatorId?: string; displayName?: string; roles?: string[]; permissions?: string[] }) {
+    const {
+      accessToken: token,
+      refreshToken: refresh,
+      expiresIn,
+      operatorId,
+      displayName,
+      roles,
+      permissions: perms,
+    } = response
+
+    if (!token || !refresh || !operatorId || !displayName || !roles || !perms) {
+      // Flat response contract guarantees these on any non-challenge response.
+      throw new Error('Malformed login response')
+    }
+
+    const operator: ProfileResponse = {
+      id: operatorId,
+      name: displayName,
+      roles,
+      version: 0,
+      createdAt: null,
+      updatedAt: null,
+      // Not carried by the login response — fetchProfile() fills the real value.
+    }
+
+    accessToken.value = token
+    refreshToken.value = refresh
+    permissions.value = perms
+    currentOperator.value = operator
+    hasPermissionsSnapshot = true
+    tokenExpiresAt.value = saveTokens({ accessToken: token, expiresIn, refreshToken: refresh })
+    saveOperator(operator)
+    savePermissions(perms)
+  }
+
+  function setMfaToken(token: string | null) {
+    mfaToken.value = token
+    try {
+      if (token) {
+        sessionStorage.setItem(MFA_TOKEN_KEY, token)
+      } else {
+        sessionStorage.removeItem(MFA_TOKEN_KEY)
+      }
+    } catch {
+      // sessionStorage unavailable — the token lives in memory for this page only.
+    }
+  }
+
+  /**
+   * Authenticate with credentials. When the operator has 2FA enabled no session is
+   * established here — the response is an MFA challenge and `verifyMfa` must follow.
+   */
   async function login(credentials: LoginRequest) {
     isLoading.value = true
     error.value = null
 
     try {
       const response = await apiClient.authLoginCreate(credentials)
-      const {
-        accessToken: token,
-        refreshToken: refresh,
-        expiresIn,
-        operatorId,
-        displayName,
-        roles,
-        permissions: perms,
-      } = response
 
-      const operator: ProfileResponse = {
-        id: operatorId,
-        name: displayName,
-        roles,
-        version: 0,
-        createdAt: null,
-        updatedAt: null,
+      if (response.requiresMfa) {
+        setMfaToken(response.mfaToken ?? null)
+        return response
       }
 
-      accessToken.value = token
-      refreshToken.value = refresh
-      permissions.value = perms
-      currentOperator.value = operator
-      hasPermissionsSnapshot = true
-      tokenExpiresAt.value = saveTokens({ accessToken: token, expiresIn, refreshToken: refresh })
-      saveOperator(operator)
-      savePermissions(perms)
+      setMfaToken(null)
+      applyLoginSession(response)
 
       return response
     } catch (err: any) {
@@ -121,6 +177,42 @@ export const useAuthStore = defineStore('auth', () => {
     } finally {
       isLoading.value = false
     }
+  }
+
+  /**
+   * Second login step: verify a TOTP/recovery code against the pending mfaToken
+   * and turn the challenge into a real session.
+   */
+  async function verifyMfa(code: string) {
+    if (!mfaToken.value) {
+      throw new Error('No pending MFA challenge')
+    }
+
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const response = await apiClient.authMfaVerifyCreate({ mfaToken: mfaToken.value, code })
+      setMfaToken(null)
+      applyLoginSession(response)
+      return response
+    } catch (err: any) {
+      error.value = err.response?.data?.message || 'MFA verification failed'
+      // An expired or force-reset challenge token can never be redeemed — drop it
+      // so the UI returns to the credentials step.
+      const message = String(err.response?.data?.error ?? '')
+      if (/expired|too many|invalid mfa token/i.test(message)) {
+        setMfaToken(null)
+      }
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  /** Abandon a pending MFA challenge (back to the password step). */
+  function cancelMfa() {
+    setMfaToken(null)
   }
 
   async function refreshAccessToken() {
@@ -164,6 +256,7 @@ export const useAuthStore = defineStore('auth', () => {
     permissions.value = []
     hasPermissionsSnapshot = false
 
+    setMfaToken(null)
     clearSession()
 
     // Clear project selection on logout
@@ -299,9 +392,12 @@ export const useAuthStore = defineStore('auth', () => {
     permissions,
     isLoading,
     error,
+    mfaToken,
     isAuthenticated,
     isTokenValid,
     login,
+    verifyMfa,
+    cancelMfa,
     logout,
     refreshAccessToken,
     checkSetupStatus,

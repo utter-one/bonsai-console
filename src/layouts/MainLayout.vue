@@ -14,6 +14,7 @@ import {
   Maximize2, Minus, ArchiveRestore,
 } from 'lucide-vue-next'
 import ProfileEditModal from '@/components/modals/ProfileEditModal.vue'
+import MfaSetupNudge from '@/components/MfaSetupNudge.vue'
 import SetupWizardModal from '@/components/modals/SetupWizardModal.vue'
 import AboutModal from '@/components/modals/AboutModal.vue'
 import SnapshotListModal from '@/components/modals/SnapshotListModal.vue'
@@ -86,6 +87,8 @@ const isInEditOrDetailView = computed(() => {
 const showUserMenu = ref(false)
 const showMobileMenu = ref(false)
 const showProfileModal = ref(false)
+// True when the modal was opened from the 2FA nudge — scrolls to the two-factor card
+const profileFocusMfa = ref(false)
 const showWizard = ref(false)
 const showAbout = ref(false)
 const showProjectDropdown = ref(false)
@@ -218,7 +221,8 @@ function handleLogout() {
   router.push({ name: 'login' })
 }
 
-function handleEditProfile() {
+function handleEditProfile(focusMfa = false) {
+  profileFocusMfa.value = focusMfa === true
   showProfileModal.value = true
   showUserMenu.value = false
 }
@@ -703,7 +707,7 @@ watch(currentSection, (section) => {
               </div>
               <div class="h-px bg-gray-100 dark:bg-gray-700"></div>
               <button
-                @click="handleEditProfile"
+                @click="handleEditProfile()"
                 class="w-full flex items-center gap-2 px-3 py-2 text-sm text-left border-none bg-transparent cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200"
               >
                 <User :size="16" />
@@ -757,6 +761,7 @@ watch(currentSection, (section) => {
 
       <!-- Main Content Area -->
       <main class="flex-1 min-h-0 overflow-y-auto p-4">
+        <MfaSetupNudge @setup="handleEditProfile(true)" />
         <RouterView />
       </main>
       </div>
@@ -1007,6 +1012,7 @@ watch(currentSection, (section) => {
     <!-- Modals -->
     <ProfileEditModal
       v-if="showProfileModal"
+      :focus-mfa="profileFocusMfa"
       @close="showProfileModal = false"
       @saved="showProfileModal = false"
     />

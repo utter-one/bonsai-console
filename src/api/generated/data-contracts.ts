@@ -2165,6 +2165,8 @@ export interface OperatorResponse {
   name: string;
   /** Array of role identifiers assigned to the operator */
   roles: string[];
+  /** Whether two-factor authentication (TOTP) is enabled for this operator */
+  twoFactorEnabled?: boolean;
   /** Metadata as key-value pairs */
   metadata?: Record<string, any>;
   /** Current version number for optimistic locking */
@@ -2190,6 +2192,8 @@ export interface OperatorListResponse {
     name: string;
     /** Array of role identifiers assigned to the operator */
     roles: string[];
+    /** Whether two-factor authentication (TOTP) is enabled for this operator */
+    twoFactorEnabled?: boolean;
     /** Metadata as key-value pairs */
     metadata?: Record<string, any>;
     /** Current version number for optimistic locking */
@@ -2241,6 +2245,11 @@ export interface UpdateProfileRequest {
    * @minLength 1
    */
   newPassword?: string;
+  /**
+   * 6-digit TOTP code or unused recovery code — required when changing password while two-factor authentication is enabled
+   * @minLength 1
+   */
+  mfaCode?: string;
 }
 
 export interface ProfileResponse {
@@ -2250,6 +2259,8 @@ export interface ProfileResponse {
   name: string;
   /** Array of role identifiers assigned to the operator */
   roles: string[];
+  /** Whether two-factor authentication (TOTP) is enabled for this operator */
+  twoFactorEnabled?: boolean;
   /** Metadata as key-value pairs */
   metadata?: Record<string, any>;
   /** Current version number for optimistic locking */
@@ -3221,24 +3232,28 @@ export interface RefreshTokenRequest {
 }
 
 export interface LoginResponse {
-  /** JWT access token */
-  accessToken: string;
-  /** JWT refresh token */
-  refreshToken: string;
+  /** True when the operator has 2FA enabled and a TOTP/recovery-code verification step is required (POST /api/auth/mfa/verify) */
+  requiresMfa: boolean;
+  /** Short-lived (300 s) JWT required as the sole proof of a passed password step for POST /api/auth/mfa/verify. Only present when requiresMfa is true. */
+  mfaToken?: string;
+  /** JWT access token (absent while MFA verification is pending) */
+  accessToken?: string;
+  /** JWT refresh token (absent while MFA verification is pending) */
+  refreshToken?: string;
   /**
-   * Access token expiry time in seconds
+   * Access token expiry in seconds — or mfaToken expiry (300 s) in the MFA challenge response
    * @min 0
    * @exclusiveMin true
    */
   expiresIn: number;
   /** Operator user ID */
-  operatorId: string;
+  operatorId?: string;
   /** Operator display name */
-  displayName: string;
+  displayName?: string;
   /** Array of role identifiers */
-  roles: string[];
+  roles?: string[];
   /** Effective permissions derived from assigned roles (deduplicated union) */
-  permissions: string[];
+  permissions?: string[];
 }
 
 export interface RefreshTokenResponse {
@@ -12567,4 +12582,69 @@ export interface MetricCatalogItem {
    * @exclusiveMin true
    */
   maxSeries: number;
+}
+
+export interface MfaVerifyRequest {
+  /**
+   * Short-lived JWT from the login MFA challenge (type: mfa)
+   * @minLength 1
+   */
+  mfaToken: string;
+  /**
+   * 6-digit TOTP code, or a single-use recovery code
+   * @minLength 1
+   */
+  code: string;
+}
+
+export interface MfaSetupRequest {
+  /**
+   * Current operator password (re-verified before a TOTP secret is generated)
+   * @minLength 1
+   */
+  password: string;
+}
+
+export interface MfaSetupResponse {
+  /** otpauth:// TOTP URI for provisioning the authenticator app */
+  otpauthUrl: string;
+  /** Base32 TOTP secret for manual entry (encrypted at rest server-side) */
+  secret: string;
+  /** PNG QR code of the otpauth URI as a data: URL */
+  qrDataUrl: string;
+}
+
+export interface MfaConfirmRequest {
+  /**
+   * 6-digit TOTP code from the authenticator app
+   * @minLength 1
+   */
+  code: string;
+}
+
+export interface MfaConfirmResponse {
+  /** Ten single-use recovery codes — shown only once, store them safely */
+  recoveryCodes: string[];
+}
+
+export interface MfaDisableRequest {
+  /**
+   * Current operator password
+   * @minLength 1
+   */
+  password?: string;
+  /**
+   * 6-digit TOTP code or an unused recovery code
+   * @minLength 1
+   */
+  code?: string;
+}
+
+export interface ResetMfaResponse {
+  /** Operator whose two-factor authentication was reset */
+  operatorId: string;
+  /** True when two-factor authentication was active and has been cleared */
+  mfaDisabled: boolean;
+  /** New credential version — outstanding refresh tokens of this operator are now rejected */
+  credentialVersion: number;
 }
