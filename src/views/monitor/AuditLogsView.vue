@@ -20,13 +20,14 @@ const projectSelectionStore = useProjectSelectionStore()
 const dateTimeRange = ref<DateTimeRange>(null)
 
 // Action filter state
-const actionFilter = ref<'all' | 'CREATE' | 'UPDATE' | 'DELETE'>('all')
+const actionFilter = ref<'all' | 'CREATE' | 'UPDATE' | 'DELETE' | 'AUDIT_ERASURE'>('all')
 
 const actionFilterOptions = [
   { value: 'all', label: 'All Actions' },
   { value: 'CREATE', label: 'Create' },
   { value: 'UPDATE', label: 'Update' },
   { value: 'DELETE', label: 'Delete' },
+  { value: 'AUDIT_ERASURE', label: 'Audit Erasure' },
 ] as const
 
 // Entity type filter state
@@ -36,6 +37,7 @@ const entityTypeFilterOptions = [
   { value: 'all', label: 'All Entity Types' },
   { value: 'agent', label: 'Agent' },
   { value: 'api_key', label: 'API Key' },
+  { value: 'audit_log', label: 'Audit Log' },
   { value: 'classifier', label: 'Classifier' },
   { value: 'context_transformer', label: 'Context Transformer' },
   { value: 'copy_decorator', label: 'Copy Decorator' },
@@ -50,6 +52,7 @@ const entityTypeFilterOptions = [
   { value: 'sample_copy', label: 'Sample Copy' },
   { value: 'stage', label: 'Stage' },
   { value: 'tool', label: 'Tool' },
+  { value: 'user', label: 'User' },
 ] as const
 
 const currentEntityTypeFilterLabel = computed(() => {
@@ -160,6 +163,11 @@ function viewLog(log: AuditLogResponse) {
 
 
 function getEntityName(log: AuditLogResponse): string {
+  // Erasure tombstones are not entities — show the match count
+  if (log.action === 'AUDIT_ERASURE') {
+    const matchCount = (log.oldEntity as any)?.matchCount
+    return matchCount != null ? `Erasure: ${matchCount} rows` : 'Audit Log Erasure'
+  }
   const name = (log.newEntity as any)?.name ?? (log.oldEntity as any)?.name
   return name ?? `[${log.entityId}]`
 }
@@ -178,6 +186,7 @@ function getActionBadgeClass(action: string): string {
   if (action.toLowerCase().includes('create')) return 'badge-success'
   if (action.toLowerCase().includes('update')) return 'badge-active'
   if (action.toLowerCase().includes('delete')) return 'badge-error'
+  if (action.toLowerCase().includes('erasure')) return 'badge-warning'
   return 'badge-secondary'
 }
 

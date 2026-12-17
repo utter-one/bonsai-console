@@ -67,6 +67,22 @@ function formatJSON(obj: any): string {
   return JSON.stringify(obj, null, 2)
 }
 
+// Card title for oldEntity/newEntity snapshots; generic fallback for unexpected actions
+// (e.g. AUDIT_ERASURE).
+function oldEntityTitle(action: string): string {
+  if (action === 'DELETE') return 'Deleted Entity'
+  if (action === 'UPDATE') return 'Previous State'
+  if (action === 'AUDIT_ERASURE') return 'Erasure Record'
+  return 'Recorded State'
+}
+
+function newEntityTitle(action: string): string {
+  if (action === 'CREATE') return 'Created Entity'
+  if (action === 'UPDATE') return 'Current State'
+  if (action === 'AUDIT_ERASURE') return 'Erasure Result'
+  return 'Result Payload'
+}
+
 // Get differences between old and new entity
 const changes = computed(() => {
   if (!auditLog.value?.oldEntity || !auditLog.value?.newEntity) return []
@@ -223,18 +239,18 @@ const changes = computed(() => {
           </div>
         </div>
 
-        <!-- Old Entity (for UPDATE and DELETE) -->
-        <div v-if="auditLog.oldEntity && (auditLog.action === 'UPDATE' || auditLog.action === 'DELETE')" class="card">
+        <!-- Recorded state (any action) -->
+        <div v-if="auditLog.oldEntity" class="card">
           <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 pt-4 pl-4">
-            {{ auditLog.action === 'DELETE' ? 'Deleted Entity' : 'Previous State' }}
+            {{ oldEntityTitle(auditLog.action) }}
           </h2>
           <pre class="bg-gray-50 border-t border-gray-200 p-4 overflow-x-auto text-sm dark:bg-gray-900 dark:border-gray-700">{{ formatJSON(auditLog.oldEntity) }}</pre>
         </div>
 
-        <!-- New Entity (for CREATE and UPDATE) -->
-        <div v-if="auditLog.newEntity && (auditLog.action === 'CREATE' || auditLog.action === 'UPDATE')" class="card">
+        <!-- Result state (any action) -->
+        <div v-if="auditLog.newEntity" class="card">
           <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 pt-4 pl-4">
-            {{ auditLog.action === 'CREATE' ? 'Created Entity' : 'Current State' }}
+            {{ newEntityTitle(auditLog.action) }}
           </h2>
           <pre class="bg-gray-50 border-t border-gray-200 p-4 overflow-x-auto text-sm dark:bg-gray-900 dark:border-gray-700">{{ formatJSON(auditLog.newEntity) }}</pre>
         </div>

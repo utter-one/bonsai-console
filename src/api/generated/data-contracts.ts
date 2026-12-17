@@ -3271,6 +3271,71 @@ export interface RefreshTokenResponse {
   permissions: string[];
 }
 
+export interface MfaVerifyRequest {
+  /**
+   * Short-lived JWT from the login MFA challenge (type: mfa)
+   * @minLength 1
+   */
+  mfaToken: string;
+  /**
+   * 6-digit TOTP code, or a single-use recovery code
+   * @minLength 1
+   */
+  code: string;
+}
+
+export interface MfaSetupRequest {
+  /**
+   * Current operator password (re-verified before a TOTP secret is generated)
+   * @minLength 1
+   */
+  password: string;
+}
+
+export interface MfaSetupResponse {
+  /** otpauth:// TOTP URI for provisioning the authenticator app */
+  otpauthUrl: string;
+  /** Base32 TOTP secret for manual entry (encrypted at rest server-side) */
+  secret: string;
+  /** PNG QR code of the otpauth URI as a data: URL */
+  qrDataUrl: string;
+}
+
+export interface MfaConfirmRequest {
+  /**
+   * 6-digit TOTP code from the authenticator app
+   * @minLength 1
+   */
+  code: string;
+}
+
+export interface MfaConfirmResponse {
+  /** Ten single-use recovery codes — shown only once, store them safely */
+  recoveryCodes: string[];
+}
+
+export interface MfaDisableRequest {
+  /**
+   * Current operator password
+   * @minLength 1
+   */
+  password?: string;
+  /**
+   * 6-digit TOTP code or an unused recovery code
+   * @minLength 1
+   */
+  code?: string;
+}
+
+export interface ResetMfaResponse {
+  /** Operator whose two-factor authentication was reset */
+  operatorId: string;
+  /** True when two-factor authentication was active and has been cleared */
+  mfaDisabled: boolean;
+  /** New credential version — outstanding refresh tokens of this operator are now rejected */
+  credentialVersion: number;
+}
+
 export interface InitialOperatorSetupRequest {
   /**
    * Unique identifier for the operator user (typically an email address)
@@ -11646,6 +11711,112 @@ export interface StatusPageResponse {
   daily?: StatusDaily[];
 }
 
+export interface AuditErasureResponse {
+  /**
+   * Number of audit log rows deleted (or counted, when dryRun is true)
+   * @min 0
+   */
+  deleted: number;
+  /** Whether this was a dry run (count only, nothing deleted) */
+  dryRun: boolean;
+}
+
+/** Body for DELETE /api/audit-logs — erases audit rows matching all predicates (AND) */
+export interface AuditErasureRequest {
+  /**
+   * Non-empty AND-combined list of erasure predicates. At least one must target a typed column (entityType/entityId/userId/projectId/action/createdAt); JSONB-only predicates are rejected
+   * @maxItems 10
+   * @minItems 1
+   */
+  predicates: (
+    | {
+        /** Match the entity_type column exactly */
+        field: "entityType";
+        /**
+         * Exact entity type value (e.g. "user", "conversation")
+         * @minLength 1
+         */
+        value: string;
+      }
+    | {
+        /** Match the entity_id column exactly */
+        field: "entityId";
+        /**
+         * Exact entity ID of the erased subject
+         * @minLength 1
+         */
+        value: string;
+      }
+    | {
+        /** Match the user_id column (the OPERATOR who performed the action) exactly */
+        field: "userId";
+        /**
+         * Exact operator user ID
+         * @minLength 1
+         */
+        value: string;
+      }
+    | {
+        /** Match the project_id column exactly */
+        field: "projectId";
+        /**
+         * Exact project ID scoping the erasure
+         * @minLength 1
+         */
+        value: string;
+      }
+    | {
+        /** Match the action column exactly */
+        field: "action";
+        /**
+         * Exact action value (CREATE/UPDATE/DELETE/...)
+         * @minLength 1
+         */
+        value: string;
+      }
+    | {
+        /** Bound the created_at column */
+        field: "createdAt";
+        /** Comparison operator against the timestamp */
+        op: "eq" | "gt" | "gte" | "lt" | "lte";
+        /** ISO 8601 timestamp */
+        value: string;
+      }
+    | ErasureJsonbPredicate
+  )[];
+  /**
+   * When true, counts matching rows without deleting or writing a tombstone
+   * @default false
+   */
+  dryRun?: boolean;
+  /**
+   * Optional optimistic guard: if the live match count differs (non-dry-run), the erasure aborts with 409 and deletes nothing
+   * @min 0
+   */
+  expectedCount?: number;
+  /**
+   * Human-readable justification recorded in the audit tombstone. Must not contain user identifiers or other PII — it is stored as plaintext
+   * @minLength 3
+   * @maxLength 500
+   */
+  reason?: string;
+}
+
+/** Predicate matching a nested property inside oldEntity/newEntity */
+export interface ErasureJsonbPredicate {
+  /** Which JSONB snapshot column to inspect */
+  field: "oldEntity" | "newEntity";
+  /**
+   * Dotted property path into the JSONB snapshot (max 3 identifier segments, e.g. "profile.email")
+   * @pattern ^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){0,2}$
+   */
+  path: string;
+  /** Comparison on the extracted text value: eq (exact), like (SQL LIKE — client must include % wildcards) */
+  op: "eq" | "like";
+  /** String value to compare against (JSONB values are compared as extracted text) */
+  value: string;
+}
+
 export interface LatencyStatsResponse {
   /** Total number of turns matching the query */
   totalTurns: number;
@@ -12582,69 +12753,4 @@ export interface MetricCatalogItem {
    * @exclusiveMin true
    */
   maxSeries: number;
-}
-
-export interface MfaVerifyRequest {
-  /**
-   * Short-lived JWT from the login MFA challenge (type: mfa)
-   * @minLength 1
-   */
-  mfaToken: string;
-  /**
-   * 6-digit TOTP code, or a single-use recovery code
-   * @minLength 1
-   */
-  code: string;
-}
-
-export interface MfaSetupRequest {
-  /**
-   * Current operator password (re-verified before a TOTP secret is generated)
-   * @minLength 1
-   */
-  password: string;
-}
-
-export interface MfaSetupResponse {
-  /** otpauth:// TOTP URI for provisioning the authenticator app */
-  otpauthUrl: string;
-  /** Base32 TOTP secret for manual entry (encrypted at rest server-side) */
-  secret: string;
-  /** PNG QR code of the otpauth URI as a data: URL */
-  qrDataUrl: string;
-}
-
-export interface MfaConfirmRequest {
-  /**
-   * 6-digit TOTP code from the authenticator app
-   * @minLength 1
-   */
-  code: string;
-}
-
-export interface MfaConfirmResponse {
-  /** Ten single-use recovery codes — shown only once, store them safely */
-  recoveryCodes: string[];
-}
-
-export interface MfaDisableRequest {
-  /**
-   * Current operator password
-   * @minLength 1
-   */
-  password?: string;
-  /**
-   * 6-digit TOTP code or an unused recovery code
-   * @minLength 1
-   */
-  code?: string;
-}
-
-export interface ResetMfaResponse {
-  /** Operator whose two-factor authentication was reset */
-  operatorId: string;
-  /** True when two-factor authentication was active and has been cleared */
-  mfaDisabled: boolean;
-  /** New credential version — outstanding refresh tokens of this operator are now rejected */
-  credentialVersion: number;
 }

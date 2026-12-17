@@ -20,6 +20,8 @@ import {
   ArtifactResponse,
   AsrModelInfo,
   AssemblyAiAsrSettings,
+  AuditErasureRequest,
+  AuditErasureResponse,
   AzureAsrSettings,
   AzureBlobStorageConfig,
   AzureBlobStorageSettings,
@@ -2392,6 +2394,25 @@ export class Api<
       method: "GET",
       query: query,
       secure: true,
+      format: "json",
+      ...params,
+    });
+  /**
+   * @description Erases audit log rows matching ALL predicates (AND-combined), for GDPR-style erasure of user data from the audit trail. At least one predicate must target a typed column. Use dryRun to preview the match count, and expectedCount (from a dry run) to abort on drift. Each successful erasure writes a tombstone row (action AUDIT_ERASURE) with hashed predicate values. Requires the audit:erasure permission (super_admin only). Note: audit_logs.userId records the OPERATOR who acted — matching it deletes attribution evidence, not end-user data.
+   *
+   * @tags Audit Logs
+   * @name AuditLogsDelete
+   * @summary Erase audit logs matching predicates
+   * @request DELETE:/api/audit-logs
+   * @secure
+   */
+  auditLogsDelete = (data: AuditErasureRequest, params: RequestParams = {}) =>
+    this.request<AuditErasureResponse, void>({
+      path: `/api/audit-logs`,
+      method: "DELETE",
+      body: data,
+      secure: true,
+      type: ContentType.Json,
       format: "json",
       ...params,
     });
